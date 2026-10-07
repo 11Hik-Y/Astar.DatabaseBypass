@@ -22,8 +22,9 @@ SPT 4.1.x 会在数据库导入前执行 Hash 校验。本项目针对每个具�
 - SPT 4.1.3
 - SPT 4.1.4
 - SPT 4.1.5
+- SPT 4.1.6
 
-请使用文件名中 `SPT-x.y.z` 与实际安装版本完全一致的 ZIP。
+截至 SPT 4.1.6，`DatabaseImporter.LoadDatabaseAsync(bool, CancellationToken)` Patch 点仍保持一致。当前发布二进制仍声明精确 SPT 目标版本，因此请使用文件名中 `SPT-x.y.z` 与实际安装版本完全一致的 ZIP。
 
 ## 安装
 

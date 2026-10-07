@@ -22,8 +22,9 @@ Validated package targets currently included in the release matrix:
 - SPT 4.1.3
 - SPT 4.1.4
 - SPT 4.1.5
+- SPT 4.1.6
 
-Use the ZIP whose `SPT-x.y.z` suffix exactly matches your installed SPT version.
+The `DatabaseImporter.LoadDatabaseAsync(bool, CancellationToken)` hook remains unchanged through SPT 4.1.6. The published binaries still declare an exact SPT target, so use the ZIP whose `SPT-x.y.z` suffix exactly matches your installed SPT version.
 
 ## Installation
 
