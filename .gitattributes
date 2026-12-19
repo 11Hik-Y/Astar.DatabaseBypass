@@ -4,6 +4,10 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 
+# Exclude helper build/packaging scripts from GitHub language statistics
+scripts/** linguist-vendored
+*.ps1 linguist-vendored
+
 *.dll binary
 *.pdb binary
 *.zip binary
