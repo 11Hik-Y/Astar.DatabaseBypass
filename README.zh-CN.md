@@ -10,20 +10,19 @@
 
 ## 兼容性
 
-支持版本：**SPT 4.1.0 – 4.1.6**
+支持版本：**SPT 4.1.0 – 4.1.7**
 
 每个发布包均针对对应 SPT 小版本单独编译，请下载文件名中 `SPT-x.y.z` 与当前安装版本一致的 ZIP。
 
 ## 安装与卸载
 
 1. 关闭 SPT 服务端。
-2. 将对应版本 ZIP 中的 `SPT_Runtime` 解压合并到 SPT 根目录。
-3. 启动 SPT 服务端。
+2. 将对应版本 ZIP 中的 `SPT_Runtime` 解压合并到 SPT 根目录（SPT 4.1.7+ 如提示覆盖配置文件，选择覆盖即可）。
+3. 正常启动 `SPT.Server.exe`。
 
-安装路径：
-`SPT_Runtime\user\mods\Astar.DatabaseBypass\Astar.DatabaseBypass.dll`
-
-**卸载：** 关闭服务端并删除 `SPT_Runtime\user\mods\Astar.DatabaseBypass`。
+**卸载：**
+- **SPT 4.1.0 – 4.1.6：** 关闭服务端并删除 `SPT_Runtime\user\mods\Astar.DatabaseBypass`。
+- **SPT 4.1.7+：** 关闭服务端并双击运行 `SPT_Runtime\Uninstall-Astar.DatabaseBypass.cmd`，即可一键移除 Mod 并将 `SPT.Server.runtimeconfig.json` 与 `SPT.Server.deps.json` 恢复如初。
 
 ## 构建
 

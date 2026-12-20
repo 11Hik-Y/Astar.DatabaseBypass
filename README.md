@@ -10,20 +10,19 @@ A minimal **SPT 4.1.x** server mod that bypasses the official database hash veri
 
 ## Compatibility
 
-Supported versions: **SPT 4.1.0 – 4.1.6**
+Supported versions: **SPT 4.1.0 – 4.1.7**
 
 Each release ZIP is compiled against an exact SPT patch version. Download the ZIP whose `SPT-x.y.z` suffix matches your installed SPT version.
 
 ## Installation
 
 1. Stop the SPT server.
-2. Extract `SPT_Runtime` from the matching ZIP into your SPT root directory.
-3. Start the SPT server.
+2. Extract `SPT_Runtime` from the matching ZIP into your SPT root directory (overwrite when prompted on SPT 4.1.7+).
+3. Start the SPT server as usual (`SPT.Server.exe`).
 
-Installed path:
-`SPT_Runtime\user\mods\Astar.DatabaseBypass\Astar.DatabaseBypass.dll`
-
-**Uninstall:** Stop the server and delete `SPT_Runtime\user\mods\Astar.DatabaseBypass`.
+**Uninstall:**
+- **SPT 4.1.0 – 4.1.6:** Stop the server and delete `SPT_Runtime\user\mods\Astar.DatabaseBypass`.
+- **SPT 4.1.7+:** Stop the server and run `SPT_Runtime\Uninstall-Astar.DatabaseBypass.cmd` to remove the mod and restore `SPT.Server.runtimeconfig.json` and `SPT.Server.deps.json` to their original state.
 
 ## Building
 

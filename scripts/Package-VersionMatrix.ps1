@@ -15,12 +15,14 @@ $PSNativeCommandUseErrorActionPreference = $true
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 $Project = Join-Path $RepoRoot "src\Astar.DatabaseBypass\Astar.DatabaseBypass.csproj"
 $BuildScript = Join-Path $PSScriptRoot "Build.ps1"
+$UninstallScriptSource = Join-Path $PSScriptRoot "Uninstall-Astar.DatabaseBypass.cmd"
 $DisclaimerSource = Join-Path $RepoRoot "DISCLAIMER.md"
 $ReferenceCacheRoot = Join-Path $RepoRoot "artifacts\spt-refs"
 $PackageStage = Join-Path $RepoRoot "artifacts\package"
 $PackageRoot = Join-Path $RepoRoot "artifacts\packages"
 
 if (-not (Test-Path -LiteralPath $BuildScript -PathType Leaf)) { throw "未找到构建脚本：$BuildScript" }
+if (-not (Test-Path -LiteralPath $UninstallScriptSource -PathType Leaf)) { throw "未找到卸载脚本：$UninstallScriptSource" }
 if (-not (Test-Path -LiteralPath $DisclaimerSource -PathType Leaf)) { throw "未找到免责声明：$DisclaimerSource" }
 
 if ($PSCmdlet.ParameterSetName -eq "Archive") {
@@ -38,6 +40,7 @@ if (-not $VersionMatch.Success) { throw "无法从项目文件读取 Mod 版本�
 $ModVersion = $VersionMatch.Groups['version'].Value
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 $SourceCandidates = @(
     if ($PSCmdlet.ParameterSetName -eq "Archive") {
@@ -113,6 +116,11 @@ $RequiredAssemblies = @(
     "0Harmony.dll"
 )
 
+$StartupHookConfigFiles = @(
+    "SPT.Server.runtimeconfig.json",
+    "SPT.Server.deps.json"
+)
+
 if (Test-Path -LiteralPath $PackageRoot -PathType Container) { Remove-Item -LiteralPath $PackageRoot -Recurse -Force }
 if (Test-Path -LiteralPath $ReferenceCacheRoot -PathType Container) { Remove-Item -LiteralPath $ReferenceCacheRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $PackageRoot -Force | Out-Null
@@ -124,10 +132,13 @@ foreach ($target in $SelectedTargets) {
     $SptVersion = $target.VersionText
     $ServerDirectoryName = "SPT_Runtime"
     $Framework = "net10.0"
+    $UsesStartupHook = $target.Version -ge [version]"4.1.7"
+    $FilesToExtract = if ($UsesStartupHook) { $RequiredAssemblies + $StartupHookConfigFiles } else { $RequiredAssemblies }
 
     Write-Host "`n=== SPT $SptVersion / $Framework ===" -ForegroundColor Cyan
     Write-Host "$($target.SourceKind): $($target.Source.Name)"
     Write-Host "dotnet: $DotnetCommand"
+    Write-Host "Mode: $(if ($UsesStartupHook) { 'StartupHook (4.1.7+)' } else { 'ModuleInitializer (4.1.0-4.1.6)' })"
 
     $ReferenceInstallRoot = Join-Path $ReferenceCacheRoot "SPT-$SptVersion"
     $ReferenceServerRoot = Join-Path $ReferenceInstallRoot $ServerDirectoryName
@@ -136,23 +147,23 @@ foreach ($target in $SelectedTargets) {
     if ($target.SourceKind -eq "Archive") {
         $zip = [System.IO.Compression.ZipFile]::OpenRead($target.Source.FullName)
         try {
-            foreach ($assemblyName in $RequiredAssemblies) {
-                $entryName = "$ServerDirectoryName/$assemblyName"
+            foreach ($fileName in $FilesToExtract) {
+                $entryName = "$ServerDirectoryName/$fileName"
                 $entry = $zip.Entries |
                     Where-Object { $_.FullName.Replace('\', '/') -eq $entryName } |
                     Select-Object -First 1
                 if ($null -eq $entry) { throw "$($target.Source.Name) 缺少 $entryName" }
-                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $ReferenceServerRoot $assemblyName), $true)
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $ReferenceServerRoot $fileName), $true)
             }
         }
         finally { $zip.Dispose() }
     }
     else {
         $InstalledServerRoot = Join-Path $target.Source.FullName $ServerDirectoryName
-        foreach ($assemblyName in $RequiredAssemblies) {
-            $sourceAssembly = Join-Path $InstalledServerRoot $assemblyName
-            if (-not (Test-Path -LiteralPath $sourceAssembly -PathType Leaf)) { throw "$($target.Source.Name) 缺少 $ServerDirectoryName/$assemblyName" }
-            Copy-Item -LiteralPath $sourceAssembly -Destination (Join-Path $ReferenceServerRoot $assemblyName) -Force
+        foreach ($fileName in $FilesToExtract) {
+            $sourceFile = Join-Path $InstalledServerRoot $fileName
+            if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) { throw "$($target.Source.Name) 缺少 $ServerDirectoryName/$fileName" }
+            Copy-Item -LiteralPath $sourceFile -Destination (Join-Path $ReferenceServerRoot $fileName) -Force
         }
     }
 
@@ -165,10 +176,32 @@ foreach ($target in $SelectedTargets) {
 
     & $BuildScript -SptInstallRoot $ReferenceInstallRoot -Configuration $Configuration -DotnetCommand $DotnetCommand
 
-    $ModStage = Join-Path $PackageStage "$ServerDirectoryName\user\mods\Astar.DatabaseBypass"
+    $RuntimeStage = Join-Path $PackageStage $ServerDirectoryName
+    $ModStage = Join-Path $RuntimeStage "user\mods\Astar.DatabaseBypass"
     $DllPath = Join-Path $ModStage "Astar.DatabaseBypass.dll"
     $DisclaimerPath = Join-Path $ModStage "DISCLAIMER.txt"
     Copy-Item -LiteralPath $DisclaimerSource -Destination $DisclaimerPath -Force
+
+    if ($UsesStartupHook) {
+        Copy-Item -LiteralPath $DllPath -Destination (Join-Path $RuntimeStage "Astar.DatabaseBypass.dll") -Force
+        Copy-Item -LiteralPath $UninstallScriptSource -Destination (Join-Path $RuntimeStage "Uninstall-Astar.DatabaseBypass.cmd") -Force
+
+        $RcSource = Join-Path $ReferenceServerRoot "SPT.Server.runtimeconfig.json"
+        $RcTarget = Join-Path $RuntimeStage "SPT.Server.runtimeconfig.json"
+        $rcObj = Get-Content -LiteralPath $RcSource -Raw -Encoding UTF8 | ConvertFrom-Json
+        $rcObj.runtimeOptions.configProperties | Add-Member -NotePropertyName "STARTUP_HOOKS" -NotePropertyValue "Astar.DatabaseBypass" -Force
+        [System.IO.File]::WriteAllText($RcTarget, ($rcObj | ConvertTo-Json -Depth 10) + [Environment]::NewLine, $Utf8NoBom)
+
+        $DepsSource = Join-Path $ReferenceServerRoot "SPT.Server.deps.json"
+        $DepsTarget = Join-Path $RuntimeStage "SPT.Server.deps.json"
+        $depsText = [System.IO.File]::ReadAllText($DepsSource, [System.Text.Encoding]::UTF8)
+        $marker = '"SPT.Server.dll": {}'
+        if (-not $depsText.Contains($marker)) {
+            throw "SPT $SptVersion 的 SPT.Server.deps.json 中未找到 $marker。"
+        }
+        $depsPatched = $depsText.Replace($marker, '"SPT.Server.dll": {}, "Astar.DatabaseBypass.dll": {}')
+        [System.IO.File]::WriteAllText($DepsTarget, $depsPatched, $Utf8NoBom)
+    }
 
     $ExpectedStageNames = @("Astar.DatabaseBypass.dll", "DISCLAIMER.txt") | Sort-Object
     $ActualStageNames = @(Get-ChildItem -LiteralPath $ModStage -File -Recurse | Select-Object -ExpandProperty Name) | Sort-Object
@@ -180,16 +213,28 @@ foreach ($target in $SelectedTargets) {
     $ZipPath = Join-Path $PackageRoot $PackageName
     [System.IO.Compression.ZipFile]::CreateFromDirectory($PackageStage, $ZipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
-    $ExpectedZipEntries = @(
-        "SPT_Runtime/user/mods/Astar.DatabaseBypass/Astar.DatabaseBypass.dll",
-        "SPT_Runtime/user/mods/Astar.DatabaseBypass/DISCLAIMER.txt"
-    ) | Sort-Object
+    $ExpectedZipEntries = if ($UsesStartupHook) {
+        @(
+            "SPT_Runtime/Astar.DatabaseBypass.dll",
+            "SPT_Runtime/SPT.Server.deps.json",
+            "SPT_Runtime/SPT.Server.runtimeconfig.json",
+            "SPT_Runtime/Uninstall-Astar.DatabaseBypass.cmd",
+            "SPT_Runtime/user/mods/Astar.DatabaseBypass/Astar.DatabaseBypass.dll",
+            "SPT_Runtime/user/mods/Astar.DatabaseBypass/DISCLAIMER.txt"
+        ) | Sort-Object
+    }
+    else {
+        @(
+            "SPT_Runtime/user/mods/Astar.DatabaseBypass/Astar.DatabaseBypass.dll",
+            "SPT_Runtime/user/mods/Astar.DatabaseBypass/DISCLAIMER.txt"
+        ) | Sort-Object
+    }
 
     $roundTrip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
         $ActualZipEntries = @($roundTrip.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) } | ForEach-Object { $_.FullName.Replace('\', '/') }) | Sort-Object
         if (@(Compare-Object -ReferenceObject $ExpectedZipEntries -DifferenceObject $ActualZipEntries).Count -gt 0) {
-            throw "SPT $SptVersion 的 ZIP 内容白名单验证失败。"
+            throw "SPT $SptVersion 的 ZIP 内容白名单验证失败。实际：$($ActualZipEntries -join ', ')"
         }
     }
     finally { $roundTrip.Dispose() }
@@ -215,7 +260,7 @@ foreach ($target in $SelectedTargets) {
 }
 
 $ShaPath = Join-Path $PackageRoot "SHA256.txt"
-[System.IO.File]::WriteAllLines($ShaPath, @($Results | ForEach-Object { "$($_.ZipSha256)  $($_.Package)" }), [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllLines($ShaPath, @($Results | ForEach-Object { "$($_.ZipSha256)  $($_.Package)" }), $Utf8NoBom)
 
 $MatrixPath = Join-Path $PackageRoot "BUILD-MATRIX.txt"
 $MatrixLines = [System.Collections.Generic.List[string]]::new()
@@ -232,7 +277,7 @@ foreach ($result in $Results) {
     $MatrixLines.Add("  ZIP SHA-256: $($result.ZipSha256)")
     $MatrixLines.Add("")
 }
-[System.IO.File]::WriteAllLines($MatrixPath, $MatrixLines, [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllLines($MatrixPath, $MatrixLines, $Utf8NoBom)
 
 Write-Host "`nSPT 4.1.x 精确版本包全部构建完成。" -ForegroundColor Green
 Write-Host "Packages: $PackageRoot"
