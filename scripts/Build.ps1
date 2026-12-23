@@ -23,16 +23,17 @@ if (-not (Get-Command $DotnetCommand -ErrorAction SilentlyContinue)) {
 
 $Sdks = @(& $DotnetCommand --list-sdks)
 if (-not ($Sdks -match '^10\.')) {
-    throw "指定的 dotnet 未检测到 .NET 10 SDK。SPT 4.1.x 服务端目标框架为 net10.0。"
+    throw "指定的 dotnet 未检测到 .NET 10 SDK。SPT 4.1.x / 5.0.x 服务端目标框架为 net10.0。"
 }
 
 if (-not (Test-Path -LiteralPath $SptServerDll -PathType Leaf)) {
-    throw "未找到 SPT 4.1.x 服务端：$SptServerDll"
+    throw "未找到 SPT 服务端：$SptServerDll"
 }
 
 $ServerAssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($SptServerDll).Version
-if ($ServerAssemblyVersion.Major -ne 4 -or $ServerAssemblyVersion.Minor -ne 1) {
-    throw "只支持 SPT 4.1.x；当前引用的 SPT.Server.dll 是 $ServerAssemblyVersion。"
+$IsSupportedTarget = ($ServerAssemblyVersion.Major -eq 4 -and $ServerAssemblyVersion.Minor -eq 1) -or ($ServerAssemblyVersion.Major -eq 5 -and $ServerAssemblyVersion.Minor -eq 0)
+if (-not $IsSupportedTarget) {
+    throw "只支持 SPT 4.1.x / 5.0.x；当前引用的 SPT.Server.dll 是 $ServerAssemblyVersion。"
 }
 
 $BuildOutput = Join-Path $RepoRoot "artifacts\bin\$Configuration"

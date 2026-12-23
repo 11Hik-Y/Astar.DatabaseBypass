@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-A minimal **SPT 4.1.x** server mod that bypasses the official database hash verification before import.
+A minimal **SPT 4.1.x / 5.0.x** server mod that bypasses the official database hash verification before import.
 
 - Only disables in-memory hash verification for the current server process.
 - Does **not** modify or delete database or player profile files.
@@ -10,7 +10,7 @@ A minimal **SPT 4.1.x** server mod that bypasses the official database hash veri
 
 ## Compatibility
 
-Supported versions: **SPT 4.1.0 – 4.1.7**
+Supported versions: **SPT 4.1.0 – 4.1.7, 5.0.0**
 
 Each release ZIP is compiled against an exact SPT patch version. Download the ZIP whose `SPT-x.y.z` suffix matches your installed SPT version.
 

@@ -10,7 +10,7 @@
 
   <Target Name="ValidateSptServerReferences" BeforeTargets="ResolveReferences">
     <Error Condition="'$(SptInstallRoot)' == ''" Text="SptInstallRoot is empty. Pass -p:SptInstallRoot=... or set SPT_INSTALL_ROOT." />
-    <Error Condition="!Exists('$(SptServerRoot)\SPT.Server.dll')" Text="Missing $(SptServerRoot)\SPT.Server.dll. Point SptInstallRoot to a complete SPT 4.1.x installation." />
+    <Error Condition="!Exists('$(SptServerRoot)\SPT.Server.dll')" Text="Missing $(SptServerRoot)\SPT.Server.dll. Point SptInstallRoot to a complete SPT 4.1.x / 5.0.x installation." />
     <Error Condition="!Exists('$(SptServerRoot)\SPTarkov.Server.Core.dll')" Text="Missing SPTarkov.Server.Core.dll." />
     <Error Condition="!Exists('$(SptServerRoot)\SPTarkov.Reflection.dll')" Text="Missing SPTarkov.Reflection.dll." />
   </Target>

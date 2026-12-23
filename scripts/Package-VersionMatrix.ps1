@@ -44,9 +44,9 @@ $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 $SourceCandidates = @(
     if ($PSCmdlet.ParameterSetName -eq "Archive") {
-        Get-ChildItem -LiteralPath $SptArchiveRoot -File -Filter "SPT-4.1.*.zip" |
+        Get-ChildItem -LiteralPath $SptArchiveRoot -File -Filter "SPT-*.zip" |
             ForEach-Object {
-                $match = [regex]::Match($_.Name, '^SPT-(?<version>4\.1\.\d+)-.+\.zip$')
+                $match = [regex]::Match($_.Name, '^SPT-(?<version>(?:4\.1|5\.0)\.\d+)-.+\.zip$')
                 if ($match.Success) {
                     [pscustomobject]@{
                         VersionText = $match.Groups['version'].Value
@@ -58,9 +58,9 @@ $SourceCandidates = @(
             }
     }
     else {
-        Get-ChildItem -LiteralPath $SptInstallationsRoot -Directory -Filter "SPT-4.1.*" |
+        Get-ChildItem -LiteralPath $SptInstallationsRoot -Directory -Filter "SPT-*" |
             ForEach-Object {
-                $match = [regex]::Match($_.Name, '^SPT-(?<version>4\.1\.\d+)(?:-.+)?$')
+                $match = [regex]::Match($_.Name, '^SPT-(?<version>(?:4\.1|5\.0)\.\d+)(?:-.+)?$')
                 if ($match.Success) {
                     [pscustomobject]@{
                         VersionText = $match.Groups['version'].Value
@@ -74,7 +74,7 @@ $SourceCandidates = @(
 )
 
 if ($SourceCandidates.Count -eq 0) {
-    $sourceDescription = if ($PSCmdlet.ParameterSetName -eq "Archive") { "SPT 4.1.x ZIP" } else { "SPT 4.1.x 安装目录" }
+    $sourceDescription = if ($PSCmdlet.ParameterSetName -eq "Archive") { "SPT 4.1.x / 5.0.x ZIP" } else { "SPT 4.1.x / 5.0.x 安装目录" }
     throw "没有找到 $sourceDescription。"
 }
 
@@ -264,7 +264,7 @@ $ShaPath = Join-Path $PackageRoot "SHA256.txt"
 
 $MatrixPath = Join-Path $PackageRoot "BUILD-MATRIX.txt"
 $MatrixLines = [System.Collections.Generic.List[string]]::new()
-$MatrixLines.Add("Astar.DatabaseBypass SPT 4.1.x package matrix")
+$MatrixLines.Add("Astar.DatabaseBypass SPT 4.1.x / 5.0.x package matrix")
 $MatrixLines.Add("Mod version: $ModVersion")
 $MatrixLines.Add("")
 foreach ($result in $Results) {
