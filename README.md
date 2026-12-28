@@ -10,7 +10,7 @@ A minimal **SPT 4.1.x / 5.0.x** server mod that bypasses the official database h
 
 ## Compatibility
 
-Supported versions: **SPT 4.1.0 – 4.1.7, 5.0.0**
+Supported versions: **SPT 4.1.0 – 4.1.7, 5.0.0 – 5.0.1**
 
 Each release ZIP is compiled against an exact SPT patch version. Download the ZIP whose `SPT-x.y.z` suffix matches your installed SPT version.
 
